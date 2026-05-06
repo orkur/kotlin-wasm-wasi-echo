@@ -1,7 +1,7 @@
 fun main() {
     while(true) {
-        val text = "foo"
-        println("Wasm received: $text")
+        val input =  WasiStdin.readSign()
+        println("Wasm received: $input")
         return
     }
 }
