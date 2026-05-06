@@ -18,29 +18,27 @@ object WasiStdin {
 
 
     @OptIn(UnsafeWasmMemoryApi::class)
-    tailrec fun readAvailableText(acc : String = "") : String = withScopedMemoryAllocator { alloc ->
+     fun readAvailableText() : String = withScopedMemoryAllocator { alloc ->
         val bufferPtr = alloc.allocate(READ_BUFFER_SIZE)
 
         val nreadPtr = alloc.allocate(4)
 
         val iovsPtr = alloc.allocate(8)
-
-
         iovsPtr.storeInt(bufferPtr.address.toInt())
         (iovsPtr + 4).storeInt(READ_BUFFER_SIZE)
 
-        val errno = fdRead(STDIN, iovsPtr.address.toInt(), 1, nreadPtr.address.toInt())
-        if (errno != 0) throw Error("Error reading text: $errno")
-        val bytesRead = nreadPtr.loadInt()
-        val input = StringBuilder()
-        for (i in 0 until bytesRead) {
-            val byte = (bufferPtr + i).loadByte()
-            input.append(byte.toInt())
+        val acc = StringBuilder()
+        while (true) {
+            val errno = fdRead(STDIN, iovsPtr.address.toInt(), 1, nreadPtr.address.toInt())
+            if (errno != 0) throw Error("Error reading text: $errno")
+            val bytesRead = nreadPtr.loadInt()
+            for (i in 0 until bytesRead) {
+                val byte = (bufferPtr + i).loadByte()
+                acc.append(byte.toInt().toChar())
+            }
+
+            if (acc.endsWith('\n')) break
         }
-        if(input.isEmpty() || input.endsWith('\n')) {
-            acc + input
-        }else {
-            readAvailableText(acc + input)
-        }
+        acc.toString()
     }
 }
