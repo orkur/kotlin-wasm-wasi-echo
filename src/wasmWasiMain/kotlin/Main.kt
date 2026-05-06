@@ -1,7 +1,6 @@
 fun main() {
-    while(true) {
-        val input =  WasiStdin.readLines()
+    for(i in 1..20) {
+        val input =  WasiStdin.readAvailableText()
         println("Wasm received: $input")
-        return
     }
 }

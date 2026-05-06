@@ -14,12 +14,11 @@ object WasiStdin {
     private const val STDIN = 0
 
 
-    private const val READ_BUFFER_SIZE = 2048
+    private const val READ_BUFFER_SIZE = 2
 
-    private val globalBuffer = mutableListOf<String>()
 
     @OptIn(UnsafeWasmMemoryApi::class)
-    fun readLines() : String = withScopedMemoryAllocator { alloc ->
+    tailrec fun readAvailableText(acc : String = "") : String = withScopedMemoryAllocator { alloc ->
         val bufferPtr = alloc.allocate(READ_BUFFER_SIZE)
 
         val nreadPtr = alloc.allocate(4)
@@ -33,22 +32,15 @@ object WasiStdin {
         val errno = fdRead(STDIN, iovsPtr.address.toInt(), 1, nreadPtr.address.toInt())
         if (errno != 0) throw Error("Error reading text: $errno")
         val bytesRead = nreadPtr.loadInt()
-        var input = "" // todo change to val
+        val input = StringBuilder()
         for (i in 0 until bytesRead) {
             val byte = (bufferPtr + i).loadByte()
-            input += (byte.toInt().toChar())
+            input.append(byte.toInt())
         }
-
-        if(input.endsWith('\n')) {
-            val prefix = globalBuffer.joinToString("")
-            globalBuffer.clear()
-            prefix + input
+        if(input.isEmpty() || input.endsWith('\n')) {
+            acc + input
         }else {
-            val index = input.lastIndexOf('\n') + 1
-            val before = input.substring(0, index)
-            val after = input.substring(index, input.length)
-            globalBuffer.add(after)
-            before
+            readAvailableText(acc + input)
         }
     }
 }
