@@ -11,11 +11,23 @@ external fun fdRead(
     iovsLen: Int,
     nread: Int
 ): Int
-object WasiStdin {
+// viahttps://github.com/WebAssembly/WASI/blob/wasi-0.1/preview1/docs.md#-fd_writefd-fd-iovs-ciovec_array---resultsize-errno
+// and https://linux.die.net/man/2/writev
+@WasmImport("wasi_snapshot_preview1", "fd_write")
+external fun fdWrite(
+    fd: Int,
+    iovs: Int,
+    iovsLen: Int,
+    nwritten: Int
+): Int
+
+object WasiStdio {
     private const val STDIN = 0
+    private const val STDOUT = 1
 
 
     private const val READ_BUFFER_SIZE = 2048
+    private const val WRITE_BUFFER_SIZE = 2048
 
 
     @OptIn(UnsafeWasmMemoryApi::class)
@@ -49,5 +61,37 @@ object WasiStdin {
             if (chunk.endsWith('\n')) break
         }
         acc.toString()
+    }
+
+    @OptIn(UnsafeWasmMemoryApi::class)
+    fun writeText(text: String) = withScopedMemoryAllocator { alloc ->
+        val bytes = text.encodeToByteArray()
+        val chunks = bytes.toList().chunked(WRITE_BUFFER_SIZE)
+        val nwrittenPtr = alloc.allocate(4)
+        val iovsPtr = alloc.allocate(8)
+
+        for (chunk in chunks) {
+            val bufferPtr = alloc.allocate(chunk.size)
+            for (i in chunk.indices) {
+                (bufferPtr + i).storeByte(chunk[i])
+            }
+
+            iovsPtr.storeInt(bufferPtr.address.toInt())
+            (iovsPtr + 4).storeInt(chunk.size)
+            val errno = fdWrite(
+                STDOUT,
+                iovsPtr.address.toInt(),
+                1,
+                nwrittenPtr.address.toInt()
+            )
+
+            if (errno != 0) {
+                throw Error("Error writing text: $errno")
+            }
+            val written = nwrittenPtr.loadInt()
+            if (written != chunk.size) {
+                throw Error("Partial write: $written of ${chunk.size}")
+            }
+        }
     }
 }
