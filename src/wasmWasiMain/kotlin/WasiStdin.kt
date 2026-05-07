@@ -1,3 +1,4 @@
+import kotlin.wasm.unsafe.Pointer
 import kotlin.wasm.unsafe.UnsafeWasmMemoryApi
 import kotlin.wasm.unsafe.withScopedMemoryAllocator
 
@@ -14,10 +15,23 @@ object WasiStdin {
     private const val STDIN = 0
 
 
-    private const val READ_BUFFER_SIZE = 2
+    private const val READ_BUFFER_SIZE = 2048
 
 
     @OptIn(UnsafeWasmMemoryApi::class)
+    private fun readChunk(iovsPtr: Pointer, nreadPtr: Pointer, bufferPtr: Pointer): String {
+        val acc = StringBuilder()
+        val errno = fdRead(STDIN, iovsPtr.address.toInt(), 1, nreadPtr.address.toInt())
+        if (errno != 0) throw Error("Error reading text: $errno")
+        val bytesRead = nreadPtr.loadInt()
+        for (i in 0 until bytesRead) {
+            val byte = (bufferPtr + i).loadByte()
+            acc.append(byte.toInt().toChar())
+        }
+        return acc.toString()
+    }
+
+     @OptIn(UnsafeWasmMemoryApi::class)
      fun readAvailableText() : String = withScopedMemoryAllocator { alloc ->
         val bufferPtr = alloc.allocate(READ_BUFFER_SIZE)
 
@@ -26,18 +40,13 @@ object WasiStdin {
         val iovsPtr = alloc.allocate(8)
         iovsPtr.storeInt(bufferPtr.address.toInt())
         (iovsPtr + 4).storeInt(READ_BUFFER_SIZE)
-
         val acc = StringBuilder()
         while (true) {
-            val errno = fdRead(STDIN, iovsPtr.address.toInt(), 1, nreadPtr.address.toInt())
-            if (errno != 0) throw Error("Error reading text: $errno")
-            val bytesRead = nreadPtr.loadInt()
-            for (i in 0 until bytesRead) {
-                val byte = (bufferPtr + i).loadByte()
-                acc.append(byte.toInt().toChar())
-            }
+            val chunk = readChunk(iovsPtr, nreadPtr, bufferPtr)
+            if (chunk.isEmpty()) break
 
-            if (acc.endsWith('\n')) break
+            acc.append(chunk)
+            if (chunk.endsWith('\n')) break
         }
         acc.toString()
     }
