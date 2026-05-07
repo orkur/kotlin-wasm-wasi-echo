@@ -66,18 +66,22 @@ object WasiStdio {
     @OptIn(UnsafeWasmMemoryApi::class)
     fun writeText(text: String) = withScopedMemoryAllocator { alloc ->
         val bytes = text.encodeToByteArray()
-        val chunks = bytes.toList().chunked(WRITE_BUFFER_SIZE)
         val nwrittenPtr = alloc.allocate(4)
         val iovsPtr = alloc.allocate(8)
 
-        for (chunk in chunks) {
-            val bufferPtr = alloc.allocate(chunk.size)
-            for (i in chunk.indices) {
-                (bufferPtr + i).storeByte(chunk[i])
+        var offset = 0
+        while (offset < bytes.size) {
+            val chunkSize = minOf(WRITE_BUFFER_SIZE, bytes.size - offset)
+            val bufferPtr = alloc.allocate(chunkSize)
+
+            for (i in 0 until chunkSize) {
+                (bufferPtr + i).storeByte(bytes[offset + i])
             }
 
+            offset += chunkSize
+
             iovsPtr.storeInt(bufferPtr.address.toInt())
-            (iovsPtr + 4).storeInt(chunk.size)
+            (iovsPtr + 4).storeInt(chunkSize)
             val errno = fdWrite(
                 STDOUT,
                 iovsPtr.address.toInt(),
@@ -89,8 +93,8 @@ object WasiStdio {
                 throw Error("Error writing text: $errno")
             }
             val written = nwrittenPtr.loadInt()
-            if (written != chunk.size) {
-                throw Error("Partial write: $written of ${chunk.size}")
+            if (written != chunkSize) {
+                throw Error("Partial write: $written of $chunkSize")
             }
         }
     }
