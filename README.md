@@ -1,77 +1,47 @@
-[![Incubator](https://jb.gg/badges/incubator-plastic.svg)](https://github.com/JetBrains#jetbrains-on-github)
 
-# Kotlin/Wasm WASI example
+# Kotlin/Wasm WASI echo
 
-This example showcases a simple application using WASI API in Node.js and Deno.
+###### Project based on template provided [here](https://github.com/Kotlin/kotlin-wasm-wasi-template)
 
-![](screenshots/wasi-output.png)
+A small Kotlin/Wasm project targeting the WASI environment.
 
-Follow the instructions in the sections below to try out this Kotlin/Wasm application.
+The program reads text from standard input and prints every received line back to standard output with a prefix:
+```
+Wasm received: [input]
+```
 
-## Set up the environment
+The project uses Kotlin Multiplatform with the `wasmWasi` target and runs the generated WebAssembly output in a non-browser runtime.
 
-Before starting, ensure you have the necessary IDE setup to run the application.
+## Requirements
+- JDK 21
+- Node.js
+- Gradle wrapper included in the project
 
-### IDE
+## Project architecture
+the source code is placed in `src/wasmWasiMain`
 
-We recommend using [IntelliJ IDEA 2023.1 or later](https://www.jetbrains.com/idea/) to work with the project.
-It supports Kotlin/Wasm out of the box.
 
-## Build and run
+## Build
+`./gradlew build`
 
-To build and run the application:
+To compile development executable directly:
 
-1. In IntelliJ IDEA, open the repository.
-2. Run the application by typing one of the following Gradle commands in the terminal:
+`./gradlew compileDevelopmentExecutableKotlinWasmWasiOptimize`
 
-* **Run the program with WasmEdge:**
+The generated WebAssembly files are located in:
+`build/compileSync/wasmWasi/main/developmentExecutable/kotlin/`
 
-  `./gradlew wasmWasiWasmEdgeProductionRun`
-  <br>&nbsp;<br>
+## Run
+To run use custom Gradle task:
+`./gradlew runWasm`
 
-* **Run tests with WasmEdge:**
+The task compiles the Kotlin/Wasm code and runs WASI executable using Node.js as a non-browser runtime
 
-  `./gradlew wasmWasiWasmEdgeTest`
-  <br>&nbsp;<br>
+### Usage
+To run project with piped input:
 
-* **Run the program with Wasmtime:**
+`"hello'nworld'n" | .\gradlew runWasm`
 
-  `./gradlew wasmWasiWasmtimeRun`
+## License
 
-* **Run tests with Wasmtime:**
-
-  `./gradlew wasmWasiWasmtimeTest`
-
-* **Run the program with NodeJs:**
-
-  `./gradlew wasmWasiNodeProductionRun` 
-  <br>&nbsp;<br>
-
-* **Run tests with NodeJs:**
-
-  `./gradlew wasmWasiNodeTest`
-  <br>&nbsp;<br>
-
-* **Run the program with Deno:**
-
-  `./gradlew wasmWasiDenoProductionRun`
-  <br>&nbsp;<br>
-
-* **Run tests with Deno:**
-
-  `./gradlew wasmWasiDenoTest`
-
-  > **Note:**
-  > For Windows platform, ensure `deno.exe` is installed. For more information, 
-  > see [Deno's installation documentation](https://docs.deno.com/runtime/manual/getting_started/installation).
-
-## Feedback and questions
-
-Give it a try and share your feedback or questions in our [#webassembly](https://slack-chats.kotlinlang.org/c/webassembly) 
-Slack channel. [Get a Slack invite](https://surveys.jetbrains.com/s3/kotlin-slack-sign-up).
-You can also share your comments with [@bashorov](https://twitter.com/bashorov) on X (Twitter).
-
-## Learn more
-
-* [Kotlin/Wasm](https://kotl.in/wasm/)
-* [Other Kotlin/Wasm examples](https://github.com/Kotlin/kotlin-wasm-examples/tree/main)
+Licensed under the Apache License 2.0.
